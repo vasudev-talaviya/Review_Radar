@@ -20,6 +20,9 @@ Project/
 ├── .gitignore
 ├── requirements.txt
 ├── main.py                      # 3-step pipeline entry point
+├── UI/
+│   ├── app.py                   # Streamlit dashboard (reuses src/ services)
+│   └── theme.py                 # White/Gray theme & centered bottom navbar
 ├── data/
 │   └── Flipkart.csv             # Input dataset (100 rows sampled)
 ├── output/                      # Generated outputs (gitignored)
@@ -54,9 +57,12 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 # Edit .env and set your GROQ_API_KEY (and optionally GROQ_MODEL)
 
-# Run full pipeline (prompts you to enter the reply tone:
+# Run CLI pipeline (prompts for reply tone:
 # empathetic | professional | apologetic | friendly)
 python main.py
+
+# Run Streamlit UI (White/Gray switch, charts, toasts, bottom navbar)
+streamlit run UI/app.py
 
 # Run tests (10 offline tests, no API credits used)
 python -m unittest discover -s tests -v
