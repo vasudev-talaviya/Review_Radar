@@ -3,15 +3,15 @@ import pandas as pd
 from src.config import DATA_PATH, INPUT_COLUMNS, RANDOM_STATE, TOTAL_RECORDS
 
 
-def load_data():
-    data = pd.read_csv(DATA_PATH)
+def load_data(source=DATA_PATH, max_rows=TOTAL_RECORDS):
+    data = pd.read_csv(source)
 
     missing = [col for col in INPUT_COLUMNS if col not in data.columns]
     if missing:
         raise ValueError(f"Missing required columns: {missing}")
 
     sample = data.sample(
-        n=min(TOTAL_RECORDS, len(data)),
+        n=min(max_rows, len(data)),
         random_state=RANDOM_STATE,
     ).copy()
 

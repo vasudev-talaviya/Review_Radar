@@ -1,0 +1,11 @@
+[client]
+toolbarMode = "minimal"
+
+[server]
+enableAgentApi = false
+
+[theme]
+primaryColor = "#E11D74"
+backgroundColor = "#FBF7FA"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#1A1021"
