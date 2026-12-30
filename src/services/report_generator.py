@@ -2,25 +2,40 @@ import json
 
 import pandas as pd
 
-from src.config import DATA_PATH, OUTPUT_PATH
+from src.config import ACTION_SUMMARY_PATH, DATA_PATH, OUTPUT_PATH
 
 
-def generate_report(data, sample, results, failed_ids):
+def make_stats(data, sample, results, failed_ids):
+    df = pd.DataFrame(results, columns=["row_number", "sentiment", "topic", "urgency"])
+    urgent_ids = df[df["urgency"].isin(["High", "Critical"])]["row_number"].tolist()
+    suspicious_ids = [r["row_number"] for r in results if r.get("is_suspicious")]
+
+    stats = {
+        "source_file": DATA_PATH.name,
+        "original_dataset_size": len(data),
+        "selected_records": len(sample),
+        "total_classified": len(results),
+        "total_failed": len(failed_ids),
+        "total_suspicious": len(suspicious_ids),
+        "sentiment_distribution": df["sentiment"].value_counts().to_dict(),
+        "topic_distribution": df["topic"].value_counts().to_dict(),
+        "urgency_distribution": df["urgency"].value_counts().to_dict(),
+        "urgent_review_ids": urgent_ids,
+        "suspicious_review_ids": suspicious_ids,
+        "failed_row_ids": failed_ids,
+    }
+    return stats, df
+
+
+def save_report(data, sample, results, failed_ids, grouped=None, summary=None, replies=None):
     result_map = {r["row_number"]: r for r in results}
-
-    records = json.loads(
-        sample.to_json(
-            orient="records",
-            force_ascii=False,
-            double_precision=15,
-        )
-    )
+    records = json.loads(sample.to_json(orient="records", force_ascii=False))
 
     final_records = []
     for record in records:
         row_id = record.pop("AI_Row_ID")
         source_id = record.pop("Source_Row_ID")
-        classification = result_map.get(row_id)
+        ai_result = result_map.get(row_id)
 
         final_records.append({
             "ai_row_id": row_id,
@@ -29,49 +44,33 @@ def generate_report(data, sample, results, failed_ids):
                 "source_row_id": source_id,
             },
             "original_data": record,
-            "ai_classification": classification,
-            "status": "Success" if classification else "Failed",
+            "ai_classification": ai_result,
+            "status": "Success" if ai_result else "Failed",
         })
 
-    df = pd.DataFrame(
-        results,
-        columns=["row_number", "sentiment", "topic", "urgency"],
-    )
+    stats, df = make_stats(data, sample, results, failed_ids)
 
-    urgent = df[df["urgency"].isin(["High", "Critical"])]
-
-    summary = {
-        "source_file": DATA_PATH.name,
-        "original_dataset_size": len(data),
-        "selected_records": len(sample),
-        "total_classified": len(results),
-        "total_failed": len(failed_ids),
-        "sentiment_distribution": df["sentiment"].value_counts().to_dict(),
-        "topic_distribution": df["topic"].value_counts().to_dict(),
-        "urgency_distribution": df["urgency"].value_counts().to_dict(),
-        "urgent_review_ids": urgent["row_number"].tolist(),
-        "failed_row_ids": failed_ids,
-    }
-
-    business_findings = []
+    findings = []
     for topic, group in df.groupby("topic"):
         negative = group[group["sentiment"] == "Negative"]
-        urgent_group = group[group["urgency"].isin(["High", "Critical"])]
-
-        business_findings.append({
+        urgent = group[group["urgency"].isin(["High", "Critical"])]
+        findings.append({
             "topic": topic,
             "total_reviews": len(group),
             "negative_reviews": len(negative),
-            "urgent_reviews": len(urgent_group),
+            "urgent_reviews": len(urgent),
             "supporting_review_ids": group["row_number"].tolist(),
             "negative_review_ids": negative["row_number"].tolist(),
-            "urgent_review_ids": urgent_group["row_number"].tolist(),
+            "urgent_review_ids": urgent["row_number"].tolist(),
         })
 
     report = {
-        "project_name": "AI Customer Review Analysis",
-        "summary": summary,
-        "business_findings": business_findings,
+        "project_name": "ReviewRadar: Customer Review Insights",
+        "summary": stats,
+        "business_findings": findings,
+        "grouped_insights": grouped,
+        "action_summary": summary,
+        "negative_replies": replies,
         "records": final_records,
     }
 
@@ -79,8 +78,14 @@ def generate_report(data, sample, results, failed_ids):
     with open(OUTPUT_PATH, "w", encoding="utf-8") as file:
         json.dump(report, file, indent=4, ensure_ascii=False, allow_nan=False)
 
-    print("\nBusiness Analysis Summary:")
-    print(json.dumps(summary, indent=4))
+    if summary:
+        ACTION_SUMMARY_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with open(ACTION_SUMMARY_PATH, "w", encoding="utf-8") as file:
+            file.write(summary)
+        print("Action Summary Saved:", ACTION_SUMMARY_PATH)
+
+    print("\nSummary:")
+    print(json.dumps(stats, indent=4))
     print("\nReport Saved:", OUTPUT_PATH)
 
     return report
