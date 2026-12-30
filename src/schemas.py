@@ -3,6 +3,14 @@ from typing import List, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class SelectedColumns(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    columns: List[str] = Field(
+        description="Exact column names from the dataset useful for sentiment analysis"
+    )
+
+
 class ReviewClassification(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

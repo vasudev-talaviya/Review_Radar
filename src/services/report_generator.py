@@ -2,12 +2,12 @@ import json
 
 import pandas as pd
 
-from src.config import ACTION_SUMMARY_PATH, DATA_PATH, OUTPUT_PATH
+from src.config import ACTION_SUMMARY_PATH, DATA_PATH, OUTPUT_PATH, URGENT_LEVELS
 
 
 def make_stats(data, sample, results, failed_ids):
     df = pd.DataFrame(results, columns=["row_number", "sentiment", "topic", "urgency"])
-    urgent_ids = df[df["urgency"].isin(["High", "Critical"])]["row_number"].tolist()
+    urgent_ids = df[df["urgency"].isin(URGENT_LEVELS)]["row_number"].tolist()
     suspicious_ids = [r["row_number"] for r in results if r.get("is_suspicious")]
 
     stats = {
@@ -53,7 +53,7 @@ def save_report(data, sample, results, failed_ids, grouped=None, summary=None, r
     findings = []
     for topic, group in df.groupby("topic"):
         negative = group[group["sentiment"] == "Negative"]
-        urgent = group[group["urgency"].isin(["High", "Critical"])]
+        urgent = group[group["urgency"].isin(URGENT_LEVELS)]
         findings.append({
             "topic": topic,
             "total_reviews": len(group),
